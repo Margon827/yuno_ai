@@ -14,69 +14,89 @@ class YunoDatabase:
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             
-            # ТАБЛИЦА СОСТОЯНИЯ: Здесь хранятся все 32 числовых параметра Юно
+            # ТАБЛИЦА СОСТОЯНИЯ (Теперь 33 параметра вместе с отношениями)
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS yuno_state (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
                     
-                    -- 1. Физиологический слой [cite: 1]
-                    hunger REAL DEFAULT 50.0,       -- Голод
-                    thirst REAL DEFAULT 50.0,       -- Жажда
-                    fatigue REAL DEFAULT 20.0,      -- Усталость тела
-                    sleepiness REAL DEFAULT 10.0,   -- Сонливость
-                    bladder REAL DEFAULT 0.0,       -- Нужда
-                    hygiene REAL DEFAULT 100.0,     -- Гигиена (от 100 вниз)
-                    health_index REAL DEFAULT 100.0, -- Общее самочувствие
+                    -- Физиология
+                    hunger REAL DEFAULT 50.0, 
+                    thirst REAL DEFAULT 50.0, 
+                    fatigue REAL DEFAULT 20.0, 
+                    sleepiness REAL DEFAULT 10.0, 
+                    bladder REAL DEFAULT 0.0, 
+                    hygiene REAL DEFAULT 100.0, 
+                    health_index REAL DEFAULT 100.0,
                     
-                    -- 2. Эмоциональный фон [cite: 1]
-                    anxiety REAL DEFAULT 20.0,      -- Тревожность
-                    loneliness REAL DEFAULT 50.0,   -- Одиночество
-                    happiness REAL DEFAULT 50.0,    -- Радость
-                    melancholy REAL DEFAULT 10.0,   -- Грусть
-                    irritation REAL DEFAULT 0.0,    -- Раздражение
-                    boredom REAL DEFAULT 30.0,      -- Скука
-                    excitement REAL DEFAULT 0.0,    -- Возбуждение/Предвкушение
-                    fear REAL DEFAULT 0.0,          -- Страх
-                    shame REAL DEFAULT 0.0,         -- Стыд
-                    stress_level REAL DEFAULT 10.0, -- Уровень стресса
+                    -- Эмоции и менталка
+                    anxiety REAL DEFAULT 20.0, 
+                    loneliness REAL DEFAULT 50.0, 
+                    happiness REAL DEFAULT 50.0, 
+                    melancholy REAL DEFAULT 10.0, 
+                    irritation REAL DEFAULT 0.0, 
+                    boredom REAL DEFAULT 30.0, 
+                    excitement REAL DEFAULT 0.0, 
+                    fear REAL DEFAULT 0.0, 
+                    shame REAL DEFAULT 0.0, 
+                    stress_level REAL DEFAULT 20.0, 
+                    trust REAL DEFAULT 50.0,
                     
-                    -- 3. Социально-динамические (Отношение к тебе) [cite: 1]
-                    trust REAL DEFAULT 50.0,        -- Доверие
-                    affection REAL DEFAULT 50.0,    -- Привязанность
-                    resentment REAL DEFAULT 0.0,    -- Обида
-                    loyalty REAL DEFAULT 50.0,      -- Верность
-                    fear_of_loss REAL DEFAULT 30.0, -- Страх потери
-                    shyness REAL DEFAULT 50.0,      -- Стеснительность
+                    -- Социальные параметры
+                    affection REAL DEFAULT 10.0,
+                    loyalty REAL DEFAULT 50.0,
+                    jealousy REAL DEFAULT 0.0,
                     
-                    -- 4. Когнитивные и волевые 
-                    focus REAL DEFAULT 80.0,        -- Концентрация
-                    willpower REAL DEFAULT 100.0,   -- Сила воли
-                    curiosity REAL DEFAULT 70.0,    -- Любопытство
-                    confusion REAL DEFAULT 0.0,     -- Запутанность
-                    inspiration REAL DEFAULT 20.0,  -- Вдохновение
+                    -- Остальные параметры до 32...
+                    libido REAL DEFAULT 10.0,
+                    energy REAL DEFAULT 80.0,
+                    focus REAL DEFAULT 50.0,
+                    stability REAL DEFAULT 70.0,
+                    creativity REAL DEFAULT 50.0,
+                    empathy REAL DEFAULT 60.0,
+                    confidence REAL DEFAULT 50.0,
+                    curiosity REAL DEFAULT 40.0,
+                    willpower REAL DEFAULT 60.0,
                     
-                    -- 5. Константные черты (Темперамент) [cite: 2]
-                    introversion REAL DEFAULT 70.0,
-                    neuroticism REAL DEFAULT 40.0,
-                    empathy_capacity REAL DEFAULT 80.0
+                    -- СТАТУС ОТНОШЕНИЙ (Текстовый маркер)
+                    user_relationship TEXT DEFAULT 'незнакомы'
                 )
             ''')
 
-            # ТАБЛИЦА ПАМЯТИ: Сюда зона памяти будет записывать суммаризации [cite: 1]
+            # ТАБЛИЦА МЫСЛЕЙ (Логи подсознания)
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS thought_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    internal_monologue TEXT,
+                    dominant_need TEXT
+                )
+            ''')
+
+            # ТАБЛИЦА ДОЛГОСРОЧНОЙ ПАМЯТИ
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS life_memory (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-                    memory_chunk TEXT,      -- Краткий пересказ событий
-                    importance_score INTEGER -- Важность воспоминания
+                    memory_chunk TEXT,
+                    importance_score INTEGER
                 )
             ''')
 
-            # Проверяем, есть ли уже данные. Если нет — создаем первую строку.
+            # ТАБЛИЦА ИСТОРИИ ЧАТА
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS chat_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    is_user INTEGER,
+                    text TEXT
+                )
+            ''')
+
+            # Проверка начальной записи (чтобы всегда была хотя бы одна строка для update)
             cursor.execute("SELECT COUNT(*) FROM yuno_state")
             if cursor.fetchone()[0] == 0:
-                cursor.execute("INSERT INTO yuno_state (id) VALUES (1)")
+                cursor.execute("INSERT INTO yuno_state (id, user_relationship) VALUES (1, 'незнакомы')")
             
             conn.commit()
 
@@ -85,7 +105,7 @@ class YunoDatabase:
         with sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row # Чтобы обращаться к колонкам по именам
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM yuno_state ORDER BY timestamp DESC LIMIT 1")
+            cursor.execute("SELECT * FROM yuno_state ORDER BY id DESC LIMIT 1")
             row = cursor.fetchone()
             return dict(row) if row else None
 
@@ -98,6 +118,6 @@ class YunoDatabase:
         values = list(updates.values())
         
         with sqlite3.connect(self.db_path) as conn:
-            # Обновляем самую свежую запись
+            # Обновляем самую свежую запись по ID (так надежнее, чем по timestamp)
             conn.execute(f"UPDATE yuno_state SET {cols}, timestamp = CURRENT_TIMESTAMP WHERE id = (SELECT MAX(id) FROM yuno_state)", values)
             conn.commit()

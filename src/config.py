@@ -10,6 +10,8 @@ load_dotenv()
 # ==========================================
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
+USER_NAME = "hikkashi"
+ALLOWED_USER_ID = 1470720134  # Твой реальный ID (узнай его через @userinfobot)
 
 # ==========================================
 # МОДЕЛИ (Зоны мозга)
@@ -21,13 +23,13 @@ MODEL_CONSCIOUS = "llama-3.3-70b-versatile"
 MODEL_SUBCONSCIOUS = "llama-3.1-8b-instant"
 
 # Память: используется для сжатия (суммаризации) истории событий
-MODEL_MEMORY = "llama-3.1-70b-versatile"
+MODEL_MEMORY = "llama-3.1-8b-instant"
 
 # ==========================================
 # СИСТЕМНЫЕ НАСТРОЙКИ
 # ==========================================
 DB_PATH = "data/yuno.db"       # Путь к файлу базы данных
-TICK_INTERVAL = 60            # Как часто (в сек) мир "делает шаг"
+TICK_INTERVAL = 300            # Как часто (в сек) мир "делает шаг"
 MEMORY_TICK_INTERVAL = 3600   # Как часто (в сек) сжимать память в воспоминания
 
 # ==========================================
