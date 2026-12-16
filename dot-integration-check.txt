@@ -1,0 +1,2 @@
+Dot integration smoke test.
+This file is intentionally isolated to a test branch.
